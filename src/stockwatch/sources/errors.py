@@ -16,6 +16,7 @@ from stockwatch.credentials import Secret, redact
 ET = ZoneInfo("America/New_York")
 _HISTORY_HINTS = ("timeframe", "history", "older than", "historical")
 _AUTH_HINTS = ("api key", "apikey", "unknown api key", "invalid key")
+_ENTITLEMENT_HINTS = ("premium", "upgrade", "not entitled", "not included in your plan")
 _RATE_HINTS = ("rate limit", "requests per day", "requests per minute", "call frequency")
 
 
@@ -39,7 +40,7 @@ def _classify_403(body: str, requested_date: date | None, now_et: datetime, hist
         available_from = datetime.combine(requested_date + timedelta(days=1), datetime.min.time(), tzinfo=ET)
         if now_et < available_from:
             return VendorError.NOT_YET_AVAILABLE
-        if (now_et.date() - requested_date).days > history_days:
+        if _outside_window(requested_date, now_et, history_days):
             return VendorError.HISTORY_WINDOW_EXCEEDED
     if _has(body, _HISTORY_HINTS):
         return VendorError.HISTORY_WINDOW_EXCEEDED
@@ -48,23 +49,39 @@ def _classify_403(body: str, requested_date: date | None, now_et: datetime, hist
     return VendorError.ENTITLEMENT_ERROR
 
 
-def _classify_200(body: str, result_count: int | None) -> VendorError | None:
+def _outside_window(requested_date: date | None, now_et: datetime, history_days: int) -> bool:
+    return requested_date is not None and (now_et.date() - requested_date).days > history_days
+
+
+def _is_empty(payload: dict) -> bool:
+    if "results" in payload:
+        return not payload["results"]
+    return any(payload.get(k) == 0 for k in ("resultsCount", "queryCount", "count"))
+
+
+def _classify_200(body: str, result_count: int | None, out_of_window: bool) -> VendorError | None:
     if result_count is not None:
-        return VendorError.NO_DATA if result_count == 0 else None
-    try:
-        payload = json.loads(body)
-    except (json.JSONDecodeError, TypeError):
-        return VendorError.PROVIDER_ERROR
-    if isinstance(payload, dict):
-        notice = " ".join(str(payload.get(k, "")) for k in ("Information", "Note", "Error Message"))
-        if _has(notice, _RATE_HINTS):
-            return VendorError.RATE_LIMITED
-        if _has(notice, _AUTH_HINTS):
-            return VendorError.AUTH_ERROR
-        results = payload.get("results")
-        if isinstance(results, list) and not results:
-            return VendorError.NO_DATA
-    return None
+        empty = result_count == 0
+    else:
+        try:
+            payload = json.loads(body)
+        except (json.JSONDecodeError, TypeError):
+            return VendorError.PROVIDER_ERROR
+        if isinstance(payload, dict):
+            notice_keys = [k for k in ("Information", "Note", "Error Message") if k in payload]
+            if notice_keys or payload.get("status") == "ERROR":
+                notice = " ".join(str(payload.get(k, "")) for k in (*notice_keys, "error", "message"))
+                if _has(notice, _RATE_HINTS):
+                    return VendorError.RATE_LIMITED
+                if _has(notice, _AUTH_HINTS):
+                    return VendorError.AUTH_ERROR
+                if _has(notice, _ENTITLEMENT_HINTS):
+                    return VendorError.ENTITLEMENT_ERROR
+                return VendorError.PROVIDER_ERROR
+        empty = isinstance(payload, dict) and _is_empty(payload)
+    if not empty:
+        return None
+    return VendorError.HISTORY_WINDOW_EXCEEDED if out_of_window else VendorError.NO_DATA
 
 
 def classify(
@@ -87,7 +104,7 @@ def classify(
     if status == 429:
         return VendorError.RATE_LIMITED
     if status == 200:
-        return _classify_200(body, result_count)
+        return _classify_200(body, result_count, _outside_window(requested_date, now_utc.astimezone(ET), history_days))
     return VendorError.PROVIDER_ERROR
 
 

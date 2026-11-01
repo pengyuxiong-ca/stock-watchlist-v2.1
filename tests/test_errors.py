@@ -113,3 +113,52 @@ def test_error_messages_redact_key():
     msg = format_error(VendorError.AUTH_ERROR, "https://api.massive.com/v3/reference/tickers?apiKey=sk_live_ABC123xyz", secret)
     assert "sk_live_ABC123xyz" not in msg
     assert "AUTH_ERROR" in msg
+
+
+# --- Review fixes (Phase 0 code review, Important 1-3) ---
+
+NOW_MID = at_et(2026, 11, 27, 12, 0)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"status": "OK", "queryCount": 0, "resultsCount": 0, "adjusted": True},  # aggs with no results key
+        {"status": "OK", "resultsCount": 0},
+        {"status": "OK", "count": 0},
+    ],
+)
+def test_empty_200_without_results_key_is_no_data(payload):
+    code = classify(200, body(payload), requested_date=date(2026, 11, 26), now_utc=NOW_MID, history_days=TWO_YEARS)
+    assert code is VendorError.NO_DATA
+
+
+def test_premium_notice_is_entitlement_error():
+    notice = body({"Information": "Thank you for using Alpha Vantage! This is a premium endpoint."})
+    code = classify(200, notice, requested_date=None, now_utc=NOW_MID, history_days=TWO_YEARS)
+    assert code is VendorError.ENTITLEMENT_ERROR
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"Error Message": "Invalid API call. Please retry or visit the documentation."},
+        {"Note": "Something unexpected happened."},
+        {"status": "ERROR", "error": "Internal failure"},
+    ],
+)
+def test_unmatched_vendor_notice_is_never_usable_data(payload):
+    code = classify(200, body(payload), requested_date=None, now_utc=NOW_MID, history_days=TWO_YEARS)
+    assert code is VendorError.PROVIDER_ERROR
+
+
+def test_empty_200_for_out_of_window_date_is_history_window_exceeded():
+    code = classify(200, body({"status": "OK", "results": []}), requested_date=date(2023, 1, 3),
+                    now_utc=NOW_MID, history_days=TWO_YEARS)
+    assert code is VendorError.HISTORY_WINDOW_EXCEEDED
+
+
+def test_200_with_data_for_old_date_is_still_usable():
+    code = classify(200, body({"status": "OK", "results": [{"T": "AAPL"}]}), requested_date=date(2023, 1, 3),
+                    now_utc=NOW_MID, history_days=TWO_YEARS)
+    assert code is None
