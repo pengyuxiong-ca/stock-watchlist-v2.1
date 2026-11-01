@@ -1,5 +1,7 @@
 # Implementation Plan v2.1 — Data-Gated, Test-First
 
+> **SUPERSEDED (v2.1.1, 2026-11-01)** by `docs/superpowers/plans/2026-11-01-stockwatch-v2.1.1.md` and `docs/DECISIONS.md`. Kept for history only.
+
 **Date:** 2026-11-01  
 **Status:** Proposed, not executed. This structure follows the useful spec-first / RED–GREEN–REFACTOR discipline; it does **not** assert that the Superpowers plugin has been run.  
 **Spec:** `docs/SPEC.md`  

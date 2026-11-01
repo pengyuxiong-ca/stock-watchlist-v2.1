@@ -1,4 +1,6 @@
 project: stock-watchlist-v2.1
+model_version: v2.1.1
+model_status: UNVALIDATED
 # These are design hypotheses and must not be tuned on the final holdout.
 universe:
   exchanges: [NYSE, NASDAQ, NYSE_AMERICAN]
@@ -11,6 +13,7 @@ universe:
   volume_sessions_minimum: 20
 scoring:
   model: BASELINE_NO_ANALYST_REVISIONS
+  weights_status: PROVISIONAL
   quality_weight: 0.40
   price_momentum_weight: 0.30
   valuation_weight: 0.30
@@ -37,8 +40,16 @@ validation:
   primary_metric: NET_OOS_ANNUALIZED_INFORMATION_RATIO_VS_SPY
   primary_threshold_strictly_greater_than: 0.25
   untouched_holdout_min_months: 36
-  cost_assumptions_status: UNSET_PHASE0_BLOCKER
-  # Fill spread, slippage and commissions BEFORE seeing OOS outcomes.
-  commission_per_order_usd: null
-  entry_slippage_bps: null
-  exit_slippage_bps: null
+  # v2.1.1: IR is a FUTURE RESEARCH OBJECTIVE only (DECISIONS EV-3), not a release gate.
+  # Costs: PROPOSED in Phase 0, to be frozen at G1 (DECISIONS section 7). Set before any outcome is seen.
+  cost_assumptions_status: PROPOSED
+  commission_per_order_usd: 0
+  entry_slippage_bps: 10
+  exit_slippage_bps: 10
+  stop_slippage_bps: 20        # must be explicit; missing is a config error (EN-2)
+forward_monitoring:
+  cadence: WEEKLY
+  horizons_sessions: [63, 126, 252]
+  primary_horizon_sessions: 126
+  min_effective_sample: 30     # hard floor 20 (EV-2); 30-49 flagged FEW_CLUSTERS
+  benchmark: SPY_TOTAL_RETURN
