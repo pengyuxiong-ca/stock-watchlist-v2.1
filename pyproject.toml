@@ -1,0 +1,25 @@
+[project]
+name = "stockwatch"
+version = "0.1.0"
+description = "Free-data U.S. stock research watcher (no broker execution, no predictive-validity claims)"
+readme = "README.md"
+authors = [
+    { name = "PENGYUXIONG", email = "261692416+pengyuxiong-ca@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pyyaml>=6.0.3",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.7,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

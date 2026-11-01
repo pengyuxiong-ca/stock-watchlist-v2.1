@@ -40,6 +40,7 @@ validation:
   primary_metric: NET_OOS_ANNUALIZED_INFORMATION_RATIO_VS_SPY
   primary_threshold_strictly_greater_than: 0.25
   untouched_holdout_min_months: 36
+  development_min_months: 24        # training slices before the holdout (SPEC sections 4, 8.1)
   # v2.1.1: IR is a FUTURE RESEARCH OBJECTIVE only (DECISIONS EV-3), not a release gate.
   # Costs: PROPOSED in Phase 0, to be frozen at G1 (DECISIONS section 7). Set before any outcome is seen.
   cost_assumptions_status: PROPOSED

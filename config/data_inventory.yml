@@ -1,0 +1,40 @@
+# Phase 0 data inventory, free path (see docs/DATA_FEASIBILITY.md for evidence and URLs).
+# Read by stockwatch.phase0.evaluate_gates. Update only after a reviewed finding.
+inventory_version: 1
+as_of: 2026-11-01
+data_scope: FREE_ONLY
+datasets:
+  security_master:            # Massive Basic /v3/reference/tickers + archived snapshots
+    available: true
+    history_years: 2
+    includes_delisted: true
+    share_type_history: true  # within the 2-year window only
+    status: DOCUMENTED
+  daily_prices:               # Massive Basic grouped daily (raw), splits + dividends -> our TR engine
+    available: true
+    history_years: 2
+    includes_delisted: true
+    total_return_computable: true
+    status: DOCUMENTED
+  delisting_returns:          # CRSP only (licensed)
+    available: false
+    status: NOT_FREE
+  fundamentals_asfiled:       # SEC submissions + companyfacts (live), FSDS (history)
+    available: true
+    acceptance_timestamps: true
+    history_start_year: 2011  # all filers (XBRL phase-in)
+    status: FREE_OK
+  consensus_pit:              # I/B/E/S, Zacks, FactSet: institutional only
+    available: false
+    availability_dates: false
+    status: NOT_FREE
+  nyse_breakpoints:           # Ken French ME_Breakpoints
+    available: true
+    status: FREE_OK
+  earnings_calendar:          # Alpha Vantage EARNINGS_CALENDAR (forward only)
+    available: true
+    historical: false
+    status: FREE_PARTIAL
+smoke_test:
+  status: NOT_RUN             # NOT_RUN | PASSED | FAILED (set by hand after reviewing docs/SMOKE_TEST_*.md)
+  report: null
