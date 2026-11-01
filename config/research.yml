@@ -1,0 +1,44 @@
+project: stock-watchlist-v2.1
+# These are design hypotheses and must not be tuned on the final holdout.
+universe:
+  exchanges: [NYSE, NASDAQ, NYSE_AMERICAN]
+  security_type: ORDINARY_COMMON
+  nyse_market_cap_percentile_min: 20
+  adv20_usd_min: 10000000
+  sector_peer_minimum: 20
+  price_history_sessions: 252
+  price_observations_minimum: 240
+  volume_sessions_minimum: 20
+scoring:
+  model: BASELINE_NO_ANALYST_REVISIONS
+  quality_weight: 0.40
+  price_momentum_weight: 0.30
+  valuation_weight: 0.30
+  quality_fields_required: 2
+  quality_fields_possible: 3
+  valuation_fields_required: 1
+  valuation_fields_possible: 2
+  financial_staleness_calendar_days: 180
+revisions_enhancement:
+  enabled: false
+  min_months_for_overlap_study: 24
+  min_names_per_month: 100
+  min_coverage: 0.80
+  overlap_abs_spearman_block_threshold: 0.70
+options:
+  account_mode: MANUAL_ONLY
+  max_single_name_fraction_of_account_nlv: 0.15
+  max_new_correlated_theme_fraction_of_combined_nlv: 0.30
+  required_buffer_fraction_of_account_nlv: 0.10
+validation:
+  benchmark: SPY_TOTAL_RETURN
+  rebalancing: MONTHLY_NEXT_TRADABLE_SESSION
+  portfolio_top_n: 50
+  primary_metric: NET_OOS_ANNUALIZED_INFORMATION_RATIO_VS_SPY
+  primary_threshold_strictly_greater_than: 0.25
+  untouched_holdout_min_months: 36
+  cost_assumptions_status: UNSET_PHASE0_BLOCKER
+  # Fill spread, slippage and commissions BEFORE seeing OOS outcomes.
+  commission_per_order_usd: null
+  entry_slippage_bps: null
+  exit_slippage_bps: null
