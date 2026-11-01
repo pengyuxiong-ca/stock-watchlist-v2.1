@@ -21,12 +21,14 @@ def load_research_config(path: Path) -> dict:
 
 
 def _validate(cfg: dict) -> None:
+    if not isinstance(cfg, dict):
+        raise ConfigError("research config is empty or not a mapping")
     validation = cfg.get("validation", {})
     if validation.get("stop_slippage_bps") is None:
         raise ConfigError("validation.stop_slippage_bps must be set explicitly (0 is allowed)")
 
     floor = cfg.get("forward_monitoring", {}).get("min_effective_sample")
-    if floor is None or floor < MIN_EFFECTIVE_SAMPLE_FLOOR:
+    if isinstance(floor, bool) or not isinstance(floor, int) or floor < MIN_EFFECTIVE_SAMPLE_FLOOR:
         raise ConfigError(
             f"forward_monitoring.min_effective_sample must be >= {MIN_EFFECTIVE_SAMPLE_FLOOR}, got {floor}"
         )

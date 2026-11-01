@@ -69,3 +69,14 @@ def test_key_redacted_in_logs(caplog):
 
 def test_redact_ignores_empty_secret():
     assert redact("unchanged text", Secret("")) == "unchanged text"
+
+
+def test_dotenv_export_prefix_supported(tmp_path):
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("export MASSIVE_API_KEY=exported_value\n")
+    assert load_api_key("MASSIVE_API_KEY", environ={}, dotenv_path=dotenv).reveal() == "exported_value"
+
+
+def test_redact_handles_url_encoded_key():
+    secret = Secret("ab+c/d=")
+    assert redact("https://x?apikey=ab%2Bc%2Fd%3D&y=1", secret) == "https://x?apikey=***&y=1"

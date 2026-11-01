@@ -30,3 +30,38 @@ def test_env_example_is_not_ignored():
         ["git", "check-ignore", "-q", ".env.example"], cwd=ROOT, capture_output=True
     )
     assert result.returncode == 1
+
+
+def test_dns_blocked_in_tests():
+    with pytest.raises(RuntimeError, match="network disabled in tests"):
+        socket.getaddrinfo("api.massive.com", 443)
+
+
+KEY_PATTERNS = [
+    r"apiKey=[A-Za-z0-9_]{12,}",
+    r"apikey=[A-Za-z0-9_]{12,}",
+    r"Bearer [A-Za-z0-9_]{20,}",
+    r"MASSIVE_API_KEY=[A-Za-z0-9_]{8,}",
+    r"ALPHAVANTAGE_API_KEY=[A-Za-z0-9_]{8,}",
+]
+
+
+FIXTURE_VALUES = ("sk_live_ABC123xyz", "AVKEY987654", "from_dotenv", "exported_value")
+
+
+def test_tracked_files_contain_no_key_like_strings():
+    import re
+
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+    offenders = []
+    for rel in tracked:
+        path = ROOT / rel
+        if path.suffix in {".lock", ".gz", ".zip"} or not path.is_file():
+            continue
+        text = path.read_text(errors="ignore")
+        for pattern in KEY_PATTERNS:
+            for match in re.finditer(pattern, text):
+                if any(f in match.group(0) for f in FIXTURE_VALUES):
+                    continue  # documented test fixtures, not real keys
+                offenders.append((rel, match.group(0)[:24]))
+    assert offenders == []

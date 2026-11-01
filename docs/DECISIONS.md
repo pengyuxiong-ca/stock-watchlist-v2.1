@@ -1,6 +1,6 @@
 # Decision Register — Stockwatch v2.1.1
 
-**Model version:** `v2.1.1` · **Date:** 2026-11-01 · **Status:** approved by the user for implementation (Phase 0 → G1 → T1–T8).
+**Model version:** `v2.1.1` · **Date:** 2026-11-01 (DI-10/DI-11 added after the Phase 0 code review) · **Status:** approved by the user for implementation (Phase 0 → G1 → T1–T8).
 Each topic has exactly **one** authoritative definition below. Earlier review IDs are listed only in §9 (Superseded map).
 All thresholds, weights and costs are **hypotheses / provisional engineering policy**, not validated findings.
 
@@ -22,6 +22,8 @@ All thresholds, weights and costs are **hypotheses / provisional engineering pol
 | **DI-6 Identity** | `security_id` = `share_class_figi` → `composite_figi` → `cik:{CIK}:class:{first_ticker}` with `SECURITY_ID_PROVISIONAL`. `issuer_id` = CIK. Ticker-history table (ticker, security_id, valid_from, valid_to). Massive symbol format: dot share classes, lowercase `p` preferreds |
 | **DI-7 Human inputs** | Thesis and decision files carry `available_at`; files with `available_at` > as-of are invisible to that run |
 | **DI-8 Vendor errors** | Taxonomy: `NOT_YET_AVAILABLE` (Massive 403 for a session before 00:00 ET next day), `AUTH_ERROR` (401 / missing or invalid key), `ENTITLEMENT_ERROR` (403 for a plan/endpoint not included), `HISTORY_WINDOW_EXCEEDED` (date older than the plan window, or a 403 saying so), `RATE_LIMITED` (429; backoff recorded), `NO_DATA` (200 with empty results), `PROVIDER_ERROR` (5xx, timeout, malformed). Only `NO_DATA` (after mapping checks) can indicate missing market data |
+| **DI-10 Phase 0 gate states** | `data_base` ∈ {`BACKTEST_READY`, `BACKTEST_BLOCKED_DATA`}; `data_revisions` ∈ {`DISABLED_NO_PIT_VENDOR`, `ENHANCED_CANDIDATE_PENDING_DIAGNOSTICS`}; `live_watcher` ∈ {`LIVE_WATCHER_BLOCKED`, `LIVE_WATCHER_PENDING_SMOKE_TEST`, `LIVE_WATCHER_PENDING_COST_FREEZE`, `LIVE_WATCHER_READY`}. Reasons are sorted and prefixed by gate (`DATA_BASE:`, `DATA_REVISIONS:`, `LIVE:`); pending states carry a reason too. Missing inventory entries fail closed. The inventory's `smoke_test.status` ∈ {`NOT_RUN`, `PASSED`, `FAILED`} is set by hand after review (an `INCOMPLETE` smoke run leaves it `NOT_RUN`); any other value blocks the live watcher (`LIVE:INVALID_SMOKE_STATUS`) |
+| **DI-11 Smoke/vendor client** | `classify(status, body, *, requested_date, now_utc, history_days, result_count=None, exc=None)`. An empty 200 (`results: []`, or `resultsCount`/`queryCount`/`count` = 0) → `NO_DATA`, or `HISTORY_WINDOW_EXCEEDED` if the date is beyond the plan window. A 200 carrying a vendor notice (`Information`/`Note`/`Error Message`/`status: ERROR`) is never usable data. Archives: one directory per run (`archive/smoke/<UTC timestamp>/`), files never overwritten (`label-2.json.gz`, …). Alpha Vantage requests are never retried (daily quota). Massive auth uses the `Authorization: Bearer` header (no key in URLs). Known residual: `urllib` forwards that header on cross-host redirects; accepted because all calls target a fixed vendor host |
 | **DI-9 Credentials** | `load_api_key(name)`: env var first, then the gitignored `.env`. Missing → clear error, no network call. Keys are redacted in logs, exceptions, archived URLs and repr. No vendor data or keys in git |
 
 ## 3. Universe and market data

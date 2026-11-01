@@ -155,3 +155,26 @@ def test_gate_report_reproducible(free_inventory, research_config):
     assert first == second
     assert first.to_json() == second.to_json()
     assert list(first.reasons) == sorted(first.reasons)
+
+
+def test_missing_dataset_fails_closed(free_inventory, frozen_config):
+    inv = copy.deepcopy(free_inventory)
+    del inv["datasets"]["earnings_calendar"]
+    del inv["datasets"]["delisting_returns"]
+    report = evaluate_gates(inv, frozen_config)
+    assert report.live_watcher == "LIVE_WATCHER_BLOCKED"
+    assert "LIVE:MISSING_EARNINGS_CALENDAR" in report.reasons
+    assert "DATA_BASE:NO_DELISTING_RETURNS" in report.reasons
+
+
+def test_pending_states_carry_reason(free_inventory, research_config):
+    assert "LIVE:SMOKE_TEST_NOT_PASSED" in evaluate_gates(free_inventory, research_config).reasons
+    passed = deep_set(free_inventory, "smoke_test.status", "PASSED")
+    assert "LIVE:COSTS_NOT_FROZEN" in evaluate_gates(passed, research_config).reasons
+
+
+def test_unknown_smoke_status_blocks_live(free_inventory, frozen_config):
+    inv = deep_set(free_inventory, "smoke_test.status", "PASS")
+    report = evaluate_gates(inv, frozen_config)
+    assert report.live_watcher == "LIVE_WATCHER_BLOCKED"
+    assert "LIVE:INVALID_SMOKE_STATUS" in report.reasons

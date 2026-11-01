@@ -13,6 +13,7 @@ from datetime import date
 
 TRADING_SESSIONS_PER_YEAR = 252
 LIVE_INPUTS = ("security_master", "daily_prices", "fundamentals_asfiled", "nyse_breakpoints", "earnings_calendar")
+SMOKE_STATUSES = ("NOT_RUN", "PASSED", "FAILED")
 COST_KEYS = ("commission_per_order_usd", "entry_slippage_bps", "exit_slippage_bps", "stop_slippage_bps")
 
 
@@ -42,9 +43,9 @@ def _cost_reasons(config: dict, prefix: str) -> list[str]:
 
 
 def _data_base(inventory: dict, config: dict) -> list[str]:
-    ds = inventory["datasets"]
+    ds = inventory.get("datasets", {})
     need = required_backtest_years(config)
-    master, prices, fundamentals = ds["security_master"], ds["daily_prices"], ds["fundamentals_asfiled"]
+    master, prices, fundamentals = (ds.get(k, {}) for k in ("security_master", "daily_prices", "fundamentals_asfiled"))
     as_of = date.fromisoformat(str(inventory["as_of"]))
     checks = {
         "SECURITY_MASTER_NO_DELISTED": not master.get("includes_delisted"),
@@ -53,7 +54,7 @@ def _data_base(inventory: dict, config: dict) -> list[str]:
         "PRICES_EXCLUDE_DELISTED": not prices.get("includes_delisted"),
         "PRICE_HISTORY_TOO_SHORT": prices.get("history_years", 0) < need,
         "NO_TOTAL_RETURN": not prices.get("total_return_computable"),
-        "NO_DELISTING_RETURNS": not ds["delisting_returns"].get("available"),
+        "NO_DELISTING_RETURNS": not ds.get("delisting_returns", {}).get("available"),
         "FUNDAMENTALS_NO_ACCEPTANCE_TIME": not fundamentals.get("acceptance_timestamps"),
         "FUNDAMENTALS_HISTORY_TOO_SHORT": as_of.year - fundamentals.get("history_start_year", as_of.year) < need,
     }
@@ -65,7 +66,7 @@ def _data_base(inventory: dict, config: dict) -> list[str]:
 
 
 def _data_revisions(inventory: dict) -> tuple[str, list[str]]:
-    consensus = inventory["datasets"]["consensus_pit"]
+    consensus = inventory.get("datasets", {}).get("consensus_pit", {})
     if not consensus.get("available"):
         return "DISABLED_NO_PIT_VENDOR", ["DATA_REVISIONS:NO_PIT_VENDOR"]
     if not consensus.get("availability_dates"):
@@ -74,20 +75,22 @@ def _data_revisions(inventory: dict) -> tuple[str, list[str]]:
 
 
 def _live_watcher(inventory: dict, config: dict) -> tuple[str, list[str]]:
-    ds = inventory["datasets"]
-    reasons = [f"LIVE:MISSING_{name.upper()}" for name in LIVE_INPUTS if not ds[name].get("available")]
-    if not ds["fundamentals_asfiled"].get("acceptance_timestamps"):
+    ds = inventory.get("datasets", {})
+    reasons = [f"LIVE:MISSING_{name.upper()}" for name in LIVE_INPUTS if not ds.get(name, {}).get("available")]
+    if not ds.get("fundamentals_asfiled", {}).get("acceptance_timestamps"):
         reasons.append("LIVE:FUNDAMENTALS_NO_ACCEPTANCE_TIME")
     reasons += _cost_reasons(config, "LIVE")
     smoke = inventory.get("smoke_test", {}).get("status", "NOT_RUN")
-    if smoke == "FAILED":
+    if smoke not in SMOKE_STATUSES:
+        reasons.append("LIVE:INVALID_SMOKE_STATUS")
+    elif smoke == "FAILED":
         reasons.append("LIVE:SMOKE_TEST_FAILED")
     if reasons:
         return "LIVE_WATCHER_BLOCKED", reasons
     if smoke != "PASSED":
-        return "LIVE_WATCHER_PENDING_SMOKE_TEST", []
+        return "LIVE_WATCHER_PENDING_SMOKE_TEST", ["LIVE:SMOKE_TEST_NOT_PASSED"]
     if config["validation"].get("cost_assumptions_status") != "FROZEN":
-        return "LIVE_WATCHER_PENDING_COST_FREEZE", []
+        return "LIVE_WATCHER_PENDING_COST_FREEZE", ["LIVE:COSTS_NOT_FROZEN"]
     return "LIVE_WATCHER_READY", []
 
 

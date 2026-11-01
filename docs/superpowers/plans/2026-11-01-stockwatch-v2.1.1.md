@@ -8,7 +8,7 @@
 - Phase 0 (this plan's T0.x) produces data-feasibility gates, credential handling, the vendor-error taxonomy and an authenticated smoke test.
 - T1–T8 build the offline MVP as small, single-purpose modules under `src/stockwatch/`. Data flows as-of (`available_at ≤ asof`) from archived vendor responses through universe, signals, ranking, states, reports and the DecisionLog.
 
-**Tech stack:** Python ≥ 3.11 managed by uv (pinned 3.12); stdlib + pyyaml (Phase 0), pandas/numpy (T3+); pytest. No broker SDKs.
+**Tech stack:** Python ≥ 3.12 managed by uv (`requires-python >=3.12`, pinned 3.12); stdlib + pyyaml (Phase 0), pandas/numpy (T3+); pytest. No broker SDKs.
 
 **Spec:** `docs/SPEC.md` (v2.1.1) + `docs/DECISIONS.md` (authoritative; IDs cited per task) + `docs/DATA_FEASIBILITY.md`.
 
@@ -55,7 +55,7 @@ T0.1 docs ─> T0.2 scaffold + gates + credentials + error taxonomy ─> T0.3 sm
 - `config.load_research_config(path: Path) -> dict` raises `ConfigError` when `validation.stop_slippage_bps` is missing/None or `forward_monitoring.min_effective_sample < 20`.
 - `phase0.evaluate_gates(inventory: dict, config: dict) -> GateReport`, with `GateReport(data_base: str, data_revisions: str, live_watcher: str, reasons: tuple[str, ...])` frozen; `GateReport.to_json() -> str` (sorted keys, deterministic).
 - `credentials.load_api_key(name: str, *, environ: Mapping[str,str] | None = None, dotenv_path: Path | None = None) -> Secret`. `Secret.reveal() -> str`; `repr`/`str` → `Secret('***')`. `credentials.redact(text: str, *secrets: Secret) -> str`. `MissingCredentialError`.
-- `sources.errors.classify(status: int | None, body: str, *, endpoint: str, requested_date: date | None, now_utc: datetime, history_days: int, exc: BaseException | None = None) -> VendorError | None`. `VendorError` str-enum: `NOT_YET_AVAILABLE, AUTH_ERROR, ENTITLEMENT_ERROR, HISTORY_WINDOW_EXCEEDED, RATE_LIMITED, NO_DATA, PROVIDER_ERROR`. Returns `None` for a 200 with data.
+- `sources.errors.classify(status: int | None, body: str, *, requested_date: date | None, now_utc: datetime, history_days: int, result_count: int | None = None, exc: BaseException | None = None) -> VendorError | None` (DECISIONS DI-11; `endpoint` was dropped as unused, `result_count` added for CSV bodies). `VendorError` str-enum: `NOT_YET_AVAILABLE, AUTH_ERROR, ENTITLEMENT_ERROR, HISTORY_WINDOW_EXCEEDED, RATE_LIMITED, NO_DATA, PROVIDER_ERROR`. Returns `None` for a 200 with data.
 
 - [ ] **Step 1: scaffold.** `uv init --package --name stockwatch --python 3.12 .`; `uv add pyyaml`; `uv add --dev pytest`; set `[tool.pytest.ini_options] testpaths=["tests"]`.
 - [ ] **Step 2: write the failing tests** (`tests/test_phase0.py` excerpt; the full files are in the repo):
@@ -89,6 +89,7 @@ def test_live_watcher_ready_requires_smoke_test_pass(free_inventory, research_co
 The full RED list for T0.2 is: the gate tests above; `test_two_year_history_insufficient_for_backtest`; `test_gate_report_reproducible`; `test_missing_stop_slippage_is_config_error`; `test_min_effective_sample_below_20_rejected`; credential tests (`env preferred over .env`, `.env fallback`, `missing raises without network`, `redacted in urls/logs/repr`); DI-8 tests (`403 before midnight → NOT_YET_AVAILABLE`, `401 → AUTH_ERROR`, `403 entitlement body → ENTITLEMENT_ERROR`, `old date → HISTORY_WINDOW_EXCEEDED`, `429 → RATE_LIMITED`, `empty 200 → NO_DATA`, `5xx/timeout → PROVIDER_ERROR`, `messages redact key`); `test_gitignore_excludes_data_archive_env`; `test_sockets_blocked_in_tests`.
 
 ### Task T0.3: Authenticated smoke test (network; run manually, never in pytest)
+**Note (post-review):** gate reasons are prefixed (`DATA_BASE:…`, `LIVE:…`), so the T0.2 excerpts above use un-prefixed names. Check logic lives in `src/stockwatch/smoke_checks.py` (offline-tested in `tests/test_smoke_checks.py`); the script is a thin entry point.
 **Files:** `scripts/smoke_test.py`, output `docs/SMOKE_TEST_<YYYY-MM-DD>.md`; raw responses go to `archive/smoke/<date>/` (gitignored).
 **Inputs:**
 - `MASSIVE_API_KEY` (required).

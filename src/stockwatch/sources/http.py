@@ -103,11 +103,13 @@ class VendorClient:
             self._respect_interval()
             retrieved_at = self._now_utc()
             status, body, exc = None, "", None
+            count = None
             try:
                 status, body = self._transport(url, self._headers)
-            except Exception as err:  # transport failures are classified, never raised
+                if result_count and status == 200:
+                    count = result_count(body)
+            except Exception as err:  # transport and parsing failures are classified, never raised
                 exc = err
-            count = result_count(body) if (result_count and status == 200) else None
             error = classify(status, body, requested_date=requested_date, now_utc=retrieved_at,
                              history_days=self._history_days, result_count=count, exc=exc)
             if error is VendorError.RATE_LIMITED and attempt <= self._max_retries:
@@ -145,4 +147,8 @@ class VendorClient:
             "body": response.body,
         }
         path = self._archive_dir / f"{response.label}.json.gz"
+        n = 1
+        while path.exists():  # archives are append-only evidence (DI-5): never overwrite
+            n += 1
+            path = self._archive_dir / f"{response.label}-{n}.json.gz"
         path.write_bytes(gzip.compress(json.dumps(record, sort_keys=True).encode("utf-8"), mtime=0))

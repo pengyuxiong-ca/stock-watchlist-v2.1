@@ -7,6 +7,7 @@ file. They are wrapped in :class:`Secret` so that repr/str/logging never expose 
 from __future__ import annotations
 
 import os
+import urllib.parse
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -45,7 +46,8 @@ def _read_dotenv(path: Path) -> dict[str, str]:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
-        values[key.strip()] = value.strip().strip("'\"")
+        key = key.strip().removeprefix("export ").strip()
+        values[key] = value.strip().strip("'\"")
     return values
 
 
@@ -71,5 +73,6 @@ def redact(text: str, *secrets: Secret) -> str:
     for secret in secrets:
         value = secret.reveal()
         if value:
-            text = text.replace(value, _MASK)
+            for form in {value, urllib.parse.quote(value, safe=""), urllib.parse.quote_plus(value)}:
+                text = text.replace(form, _MASK)
     return text

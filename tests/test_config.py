@@ -57,3 +57,16 @@ def test_weights_must_sum_to_one(tmp_path):
     path = _write(tmp_path, lambda d: d["scoring"].update(quality_weight=0.5))
     with pytest.raises(ConfigError, match="weights"):
         load_research_config(path)
+
+
+def test_empty_config_is_config_error(tmp_path):
+    path = tmp_path / "research.yml"
+    path.write_text("")
+    with pytest.raises(ConfigError):
+        load_research_config(path)
+
+
+def test_non_numeric_min_effective_sample_is_config_error(tmp_path):
+    path = _write(tmp_path, lambda d: d["forward_monitoring"].update(min_effective_sample="thirty"))
+    with pytest.raises(ConfigError, match="min_effective_sample"):
+        load_research_config(path)

@@ -36,5 +36,5 @@ datasets:
     historical: false
     status: FREE_PARTIAL
 smoke_test:
-  status: NOT_RUN             # NOT_RUN | PASSED | FAILED (set by hand after reviewing docs/SMOKE_TEST_*.md)
+  status: NOT_RUN             # NOT_RUN | PASSED | FAILED only (DI-10); set by hand after reviewing docs/SMOKE_TEST_*.md
   report: null

@@ -127,3 +127,29 @@ def test_json_helper_parses_body(tmp_path):
     client, _, _ = make_client([ok([{"T": "AAPL"}])], tmp_path)
     resp = client.get("https://api.massive.com/a", label="a")
     assert resp.json()["results"][0]["T"] == "AAPL"
+
+
+def test_result_count_callback_failure_is_provider_error(tmp_path):
+    client, _, _ = make_client([(200, "symbol,name\n")], tmp_path)
+
+    def broken(_body):
+        raise ValueError("unexpected format")
+
+    resp = client.get("https://api.massive.com/a", label="a", result_count=broken)
+    assert resp.error is VendorError.PROVIDER_ERROR
+    assert "ValueError" in (resp.exc or "")
+
+
+def test_no_retry_when_max_retries_zero(tmp_path):
+    client, calls, _ = make_client([(429, "")], tmp_path, interval=0)
+    client._max_retries = 0
+    resp = client.get("https://api.massive.com/a", label="a")
+    assert resp.error is VendorError.RATE_LIMITED and len(calls) == 1
+
+
+def test_archive_never_overwrites_same_label(tmp_path):
+    client, _, _ = make_client([ok([1]), ok([2])], tmp_path, interval=0)
+    client.get("https://api.massive.com/a", label="same")
+    client.get("https://api.massive.com/a", label="same")
+    files = sorted(p.name for p in (tmp_path / "archive").iterdir())
+    assert files == ["same-2.json.gz", "same.json.gz"]
