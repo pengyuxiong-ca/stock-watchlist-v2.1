@@ -24,4 +24,4 @@ No actual trading signals, performance validation, broker data or live account i
 
 ## GitHub collaboration
 
-Use a **private** GitHub repository to share project files between ChatGPT and Claude Code; commit specifications, decision logs and audited results. Private ChatGPT messages do not automatically sync to Claude Code. Never commit brokerage credentials or account identifiers. Keep sensitive account snapshots local and out of source control.
+This repository is public. Commit specifications, decision logs and audited results only. Private ChatGPT messages do not automatically sync to Claude Code. Never commit brokerage credentials or account identifiers. Keep sensitive account snapshots local and out of source control.
