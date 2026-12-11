@@ -3,6 +3,8 @@ name = "stockwatch"
 version = "0.1.0"
 description = "Free-data U.S. stock research watcher (no broker execution, no predictive-validity claims)"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "PENGYUXIONG", email = "261692416+pengyuxiong-ca@users.noreply.github.com" }
 ]
